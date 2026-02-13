@@ -1,25 +1,1295 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>서비스 오버뷰</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      background: #0a0a0f;
-      color: #FAFAFA;
-      font-family: 'Noto Sans KR', sans-serif;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      height: 100vh;
-      font-size: 14px;
-      color: #71717A;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AENA 서비스 프로세스 전체 분석</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --surface3: #2d333b;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text2: #8b949e;
+    --text3: #6e7681;
+    --blue: #58a6ff;
+    --blue-dim: rgba(88,166,255,0.12);
+    --green: #3fb950;
+    --green-dim: rgba(63,185,80,0.12);
+    --orange: #d29922;
+    --orange-dim: rgba(210,153,34,0.12);
+    --red: #f85149;
+    --red-dim: rgba(248,81,73,0.12);
+    --purple: #a371f7;
+    --purple-dim: rgba(163,113,247,0.12);
+    --cyan: #39c5cf;
+    --cyan-dim: rgba(57,197,207,0.12);
+    --pink: #db61a2;
+    --pink-dim: rgba(219,97,162,0.12);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    overflow-x: hidden;
+}
+.mono { font-family: 'JetBrains Mono', monospace; }
+
+/* Hero */
+.hero {
+    padding: 80px 40px 60px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+}
+.hero::before {
+    content: '';
+    position: absolute;
+    top: -200px; left: 50%; transform: translateX(-50%);
+    width: 800px; height: 800px;
+    background: radial-gradient(circle, rgba(88,166,255,0.08) 0%, transparent 70%);
+    pointer-events: none;
+}
+.hero-label {
+    display: inline-block;
+    padding: 6px 16px;
+    background: var(--blue-dim);
+    border: 1px solid rgba(88,166,255,0.25);
+    border-radius: 100px;
+    font-size: 13px;
+    color: var(--blue);
+    font-weight: 500;
+    margin-bottom: 20px;
+    letter-spacing: 0.5px;
+}
+.hero h1 {
+    font-size: 42px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    margin-bottom: 12px;
+}
+.hero h1 span { color: var(--blue); }
+.hero p {
+    font-size: 16px;
+    color: var(--text2);
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+/* Container */
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 32px;
+}
+
+/* Section */
+.section {
+    margin-bottom: 80px;
+}
+.section-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 32px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+}
+.section-num {
+    width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--blue);
+    color: #fff;
+    font-weight: 700;
+    font-size: 15px;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+.section-title {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+.section-sub {
+    font-size: 14px;
+    color: var(--text2);
+    margin-top: 2px;
+}
+
+/* Big Picture - Horizontal Pipeline */
+.pipeline-mega {
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+    padding: 20px 0 30px;
+    position: relative;
+}
+.pipeline-mega::after {
+    content: '';
+    position: absolute;
+    top: 72px;
+    left: 40px;
+    right: 40px;
+    height: 3px;
+    background: linear-gradient(90deg, var(--blue), var(--green), var(--orange), var(--purple), var(--pink));
+    border-radius: 2px;
+    z-index: 0;
+}
+.pipe-stage {
+    flex: 1;
+    min-width: 200px;
+    text-align: center;
+    position: relative;
+    z-index: 1;
+}
+.pipe-icon {
+    width: 56px; height: 56px;
+    margin: 0 auto 16px;
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+    border: 2px solid;
+    position: relative;
+    background: var(--bg);
+}
+.pipe-icon.c1 { border-color: var(--blue); color: var(--blue); background: var(--blue-dim); }
+.pipe-icon.c2 { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); }
+.pipe-icon.c3 { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+.pipe-icon.c4 { border-color: var(--orange); color: var(--orange); background: var(--orange-dim); }
+.pipe-icon.c5 { border-color: var(--purple); color: var(--purple); background: var(--purple-dim); }
+.pipe-icon.c6 { border-color: var(--pink); color: var(--pink); background: var(--pink-dim); }
+
+.pipe-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+}
+.pipe-name {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+.pipe-desc {
+    font-size: 12px;
+    color: var(--text2);
+    padding: 0 10px;
+    line-height: 1.5;
+}
+
+/* Cards */
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 20px;
+    transition: border-color 0.2s;
+}
+.card:hover { border-color: rgba(88,166,255,0.3); }
+.card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.card-icon {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+.card-title { font-size: 18px; font-weight: 700; }
+.card-subtitle { font-size: 13px; color: var(--text2); margin-top: 2px; }
+
+/* Grid */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+@media(max-width:900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+/* Process Flow (Vertical within card) */
+.flow {
+    position: relative;
+    padding-left: 28px;
+}
+.flow::before {
+    content: '';
+    position: absolute;
+    left: 11px;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    background: var(--border);
+}
+.flow-step {
+    position: relative;
+    padding: 8px 0 20px;
+}
+.flow-step:last-child { padding-bottom: 0; }
+.flow-dot {
+    position: absolute;
+    left: -28px;
+    top: 12px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #fff;
+    z-index: 1;
+}
+.flow-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+.flow-desc {
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.6;
+}
+
+/* Tags */
+.tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    margin: 2px 3px 2px 0;
+}
+.tag-blue { background: var(--blue-dim); color: var(--blue); }
+.tag-green { background: var(--green-dim); color: var(--green); }
+.tag-orange { background: var(--orange-dim); color: var(--orange); }
+.tag-purple { background: var(--purple-dim); color: var(--purple); }
+.tag-red { background: var(--red-dim); color: var(--red); }
+.tag-cyan { background: var(--cyan-dim); color: var(--cyan); }
+.tag-pink { background: var(--pink-dim); color: var(--pink); }
+
+/* State Machine */
+.state-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 16px 0;
+}
+.state-box {
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid;
+    white-space: nowrap;
+}
+.state-arrow {
+    color: var(--text2);
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+/* Table */
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.data-table th {
+    text-align: left;
+    padding: 10px 14px;
+    background: var(--surface2);
+    color: var(--text2);
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+}
+.data-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid rgba(48,54,61,0.5);
+    color: var(--text);
+    vertical-align: top;
+}
+.data-table tr:last-child td { border-bottom: none; }
+.data-table .worker-name {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--cyan);
+    font-weight: 500;
+}
+
+/* Callout */
+.callout {
+    padding: 20px 24px;
+    border-radius: 12px;
+    border-left: 4px solid;
+    margin: 16px 0;
+    font-size: 14px;
+}
+.callout-blue { background: var(--blue-dim); border-color: var(--blue); }
+.callout-orange { background: var(--orange-dim); border-color: var(--orange); }
+.callout-green { background: var(--green-dim); border-color: var(--green); }
+.callout-red { background: var(--red-dim); border-color: var(--red); }
+.callout-title {
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+/* Summary stat */
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin: 20px 0;
+}
+@media(max-width:768px) { .stat-grid { grid-template-columns: repeat(2,1fr); } }
+.stat-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+}
+.stat-num {
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: -1px;
+}
+.stat-label {
+    font-size: 12px;
+    color: var(--text2);
+    margin-top: 4px;
+}
+
+/* Divider */
+.divider {
+    height: 1px;
+    background: var(--border);
+    margin: 60px 0;
+}
+
+/* Detailed process blocks */
+.process-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    margin-bottom: 24px;
+    overflow: hidden;
+}
+.process-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 28px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.process-header:hover { background: var(--surface2); }
+.process-header .num {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
+    flex-shrink: 0;
+}
+.process-header .title {
+    font-size: 17px; font-weight: 700;
+    flex: 1;
+}
+.process-header .eng {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text2);
+}
+.process-header .chevron {
+    color: var(--text2);
+    transition: transform 0.2s;
+    font-size: 14px;
+}
+.process-block.open .chevron { transform: rotate(90deg); }
+.process-body {
+    display: none;
+    padding: 0 28px 28px;
+    border-top: 1px solid var(--border);
+}
+.process-block.open .process-body { display: block; padding-top: 24px; }
+
+/* External deps */
+.ext-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+@media(max-width:768px) { .ext-grid { grid-template-columns: 1fr; } }
+.ext-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+}
+.ext-item .name {
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 6px;
+}
+.ext-item .role {
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.5;
+}
+
+/* User flow */
+.user-scenario {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 20px;
+}
+.user-scenario .scenario-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.scenario-steps {
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+    padding: 10px 0;
+}
+.scenario-step {
+    flex: 1;
+    min-width: 140px;
+    text-align: center;
+    position: relative;
+    padding: 0 6px;
+}
+.scenario-step::after {
+    content: '→';
+    position: absolute;
+    right: -8px;
+    top: 18px;
+    color: var(--text2);
+    font-size: 16px;
+}
+.scenario-step:last-child::after { display: none; }
+.scenario-step .s-icon {
+    width: 40px; height: 40px;
+    margin: 0 auto 8px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+}
+.scenario-step .s-label {
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+.scenario-step .s-detail {
+    font-size: 11px;
+    color: var(--text2);
+}
+.scenario-step .s-auto {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+/* DB schema overview */
+.db-group { margin-bottom: 24px; }
+.db-group-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    display: inline-block;
+}
+.db-tables {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.db-t {
+    padding: 6px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+}
+</style>
 </head>
 <body>
-  서비스 오버뷰 콘텐츠 로딩 대기중...
+
+<!-- Hero -->
+<div class="hero">
+    <div class="hero-label">STEP AI · Service Architecture Analysis</div>
+    <h1><span>AENA</span> 서비스 프로세스 전체 분석</h1>
+    <p>KT 디지털사업팀을 위한 AI 기반 미디어 운영 시스템의 서비스 구조, 데이터 흐름, 기술 스택을 상세히 분석한 문서입니다.</p>
+</div>
+
+<div class="container">
+
+<!-- Summary Stats -->
+<div class="stat-grid">
+    <div class="stat-item">
+        <div class="stat-num" style="color:var(--blue)">6</div>
+        <div class="stat-label">주요 파이프라인 단계</div>
+    </div>
+    <div class="stat-item">
+        <div class="stat-num" style="color:var(--cyan)">20+</div>
+        <div class="stat-label">백그라운드 워커</div>
+    </div>
+    <div class="stat-item">
+        <div class="stat-num" style="color:var(--green)">9</div>
+        <div class="stat-label">에피소드 상태값</div>
+    </div>
+    <div class="stat-item">
+        <div class="stat-num" style="color:var(--purple)">15+</div>
+        <div class="stat-label">DB 테이블</div>
+    </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- Section 1: 한 줄 요약 -->
+<div class="section">
+    <div class="section-header">
+        <div class="section-num">1</div>
+        <div>
+            <div class="section-title">AENA가 뭘 하는 시스템인가</div>
+            <div class="section-sub">서비스 정의와 비즈니스 목적</div>
+        </div>
+    </div>
+
+    <div class="callout callout-blue">
+        <div class="callout-title">한 줄 정의</div>
+        KT ENA 채널의 <strong>방송 영상 원본</strong>을 자동 수집하여, <strong>AI가 분석</strong>하고, <strong>YouTube용 클립/쇼츠를 자동 생산</strong>하고, <strong>업로드/스케줄링</strong>하고, <strong>성과를 분석·리포팅</strong>하는 <strong>End-to-End 미디어 운영 자동화 플랫폼</strong>입니다.
+    </div>
+
+    <div class="grid-2" style="margin-top:24px;">
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon" style="background:var(--green-dim); color:var(--green);">📈</div>
+                <div>
+                    <div class="card-title">Production Efficiency</div>
+                    <div class="card-subtitle">콘텐츠 생산 효율</div>
+                </div>
+            </div>
+            <p style="font-size:14px; color:var(--text2);">
+                동일 인력, 동일 시간으로 <strong style="color:var(--green)">더 많은 콘텐츠</strong>를 생산합니다.
+                방송 1회 분량에서 AI가 자동으로 하이라이트 클립(5~10분), 쇼츠(30~90초), PPL 감지, 메타데이터까지 생성합니다.
+            </p>
+        </div>
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon" style="background:var(--purple-dim); color:var(--purple);">⚙️</div>
+                <div>
+                    <div class="card-title">Operational Efficiency</div>
+                    <div class="card-subtitle">운영 업무 자동화</div>
+                </div>
+            </div>
+            <p style="font-size:14px; color:var(--text2);">
+                콘텐츠 업로드, YouTube 스케줄링, 성과 데이터 수집, 리포팅 등 <strong style="color:var(--purple)">반복적 운영 업무를 자동화</strong>합니다.
+                사람은 "승인" 버튼만 누르면 나머지는 시스템이 처리합니다.
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- Section 2: Big Picture Pipeline -->
+<div class="section">
+    <div class="section-header">
+        <div class="section-num">2</div>
+        <div>
+            <div class="section-title">전체 서비스 플로우</div>
+            <div class="section-sub">방송 원본 → YouTube 배포까지 6단계</div>
+        </div>
+    </div>
+
+    <div class="pipeline-mega">
+        <div class="pipe-stage">
+            <div class="pipe-icon c1">📁</div>
+            <div class="pipe-label" style="color:var(--blue)">STEP 1</div>
+            <div class="pipe-name">CMS 수집</div>
+            <div class="pipe-desc">KT 내부 CMS에서 방송 원본 파일을 자동 스캔·색인·다운로드</div>
+        </div>
+        <div class="pipe-stage">
+            <div class="pipe-icon c2">🧩</div>
+            <div class="pipe-label" style="color:var(--cyan)">STEP 2</div>
+            <div class="pipe-name">에피소드 구성</div>
+            <div class="pipe-desc">LLM이 파일명을 분석하여 프로그램별 에피소드로 자동 그루핑</div>
+        </div>
+        <div class="pipe-stage">
+            <div class="pipe-icon c3">🎬</div>
+            <div class="pipe-label" style="color:var(--green)">STEP 3</div>
+            <div class="pipe-name">영상 병합</div>
+            <div class="pipe-desc">세그먼트 파일을 YouTube용 MP4로 병합·인코딩·썸네일 추출</div>
+        </div>
+        <div class="pipe-stage">
+            <div class="pipe-icon c4">🤖</div>
+            <div class="pipe-label" style="color:var(--orange)">STEP 4</div>
+            <div class="pipe-name">AI 분석</div>
+            <div class="pipe-desc">Gemini가 장면/클립/쇼츠/PPL 분석 및 메타데이터 자동 생성</div>
+        </div>
+        <div class="pipe-stage">
+            <div class="pipe-icon c5">📤</div>
+            <div class="pipe-label" style="color:var(--purple)">STEP 5</div>
+            <div class="pipe-name">배포·스케줄링</div>
+            <div class="pipe-desc">클립 내보내기, YouTube 업로드, 스케줄 관리, 승인 워크플로우</div>
+        </div>
+        <div class="pipe-stage">
+            <div class="pipe-icon c6">📊</div>
+            <div class="pipe-label" style="color:var(--pink)">STEP 6</div>
+            <div class="pipe-name">분석·리포팅</div>
+            <div class="pipe-desc">YouTube Analytics 수집, AI 인사이트 생성, 대시보드 시각화</div>
+        </div>
+    </div>
+
+    <div class="callout callout-orange" style="margin-top:16px;">
+        <div class="callout-title">⚠️ 핵심 포인트: 수동 승인 게이트</div>
+        STEP 3(영상 병합) 완료 후, AI 분석 진입 전 <strong>반드시 사람의 수동 승인</strong>이 필요합니다. 이것이 유일한 인간 개입 지점이며, 나머지는 전부 자동입니다.
+    </div>
+</div>
+
+<!-- Section 3: Episode State Machine -->
+<div class="section">
+    <div class="section-header">
+        <div class="section-num">3</div>
+        <div>
+            <div class="section-title">에피소드 생명주기</div>
+            <div class="section-sub">하나의 방송 에피소드가 거치는 9개 상태</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="state-row">
+            <div class="state-box" style="background:var(--surface2); border-color:var(--text2); color:var(--text2);">pending<br><span style="font-size:11px;font-weight:400;">에피소드 생성됨</span></div>
+            <div class="state-arrow">→</div>
+            <div class="state-box" style="background:var(--blue-dim); border-color:var(--blue); color:var(--blue);">downloading<br><span style="font-size:11px;font-weight:400;">CMS에서 다운로드 중</span></div>
+            <div class="state-arrow">→</div>
+            <div class="state-box" style="background:var(--blue-dim); border-color:var(--blue); color:var(--blue);">downloaded<br><span style="font-size:11px;font-weight:400;">다운로드 완료</span></div>
+            <div class="state-arrow">→</div>
+            <div class="state-box" style="background:var(--cyan-dim); border-color:var(--cyan); color:var(--cyan);">merging<br><span style="font-size:11px;font-weight:400;">MP4 병합 중</span></div>
+            <div class="state-arrow">→</div>
+            <div class="state-box" style="background:var(--cyan-dim); border-color:var(--cyan); color:var(--cyan);">merged<br><span style="font-size:11px;font-weight:400;">병합 완료</span></div>
+        </div>
+        <div class="state-row">
+            <div class="state-box" style="background:var(--orange-dim); border-color:var(--orange); color:var(--orange);">splitted<br><span style="font-size:11px;font-weight:400;">분석용 분할 완료<br>🔒 수동 승인 대기</span></div>
+            <div class="state-arrow">→</div>
+            <div class="state-box" style="background:var(--purple-dim); border-color:var(--purple); color:var(--purple);">uploaded<br><span style="font-size:11px;font-weight:400;">Gemini에 업로드됨</span></div>
+            <div class="state-arrow">→</div>
+            <div class="state-box" style="background:var(--green-dim); border-color:var(--green); color:var(--green);">analyzed<br><span style="font-size:11px;font-weight:400;">AI 분석 완료</span></div>
+            <div class="state-arrow">→</div>
+            <div class="state-box" style="background:var(--green-dim); border-color:var(--green); color:var(--green);">ready<br><span style="font-size:11px;font-weight:400;">✅ 최종 완료</span></div>
+        </div>
+        <div style="margin-top:16px;">
+            <div class="state-box" style="background:var(--red-dim); border-color:var(--red); color:var(--red); display:inline-block;">skipped<br><span style="font-size:11px;font-weight:400;">5분 미만 또는 CMS 삭제 → 건너뜀</span></div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 4: 단계별 상세 -->
+<div class="section">
+    <div class="section-header">
+        <div class="section-num">4</div>
+        <div>
+            <div class="section-title">단계별 상세 프로세스</div>
+            <div class="section-sub">각 단계에서 어떤 워커가 무슨 일을 하는지</div>
+        </div>
+    </div>
+
+    <!-- STEP 1: CMS -->
+    <div class="process-block open" id="p1">
+        <div class="process-header" onclick="toggleBlock('p1')">
+            <div class="num" style="background:var(--blue-dim); color:var(--blue);">1</div>
+            <div class="title">CMS 수집 — 방송 원본 파일 자동 수집</div>
+            <div class="eng">InitialIndexing → IncrementalScan</div>
+            <div class="chevron">▶</div>
+        </div>
+        <div class="process-body">
+            <p style="font-size:14px; color:var(--text2); margin-bottom:20px;">
+                KT 내부 CMS(콘텐츠 관리 시스템)에 저장된 방송 원본 파일을 AENA 시스템으로 가져오는 단계입니다.
+                초기 1회 전체 색인 후, 5분마다 증분 스캔을 수행합니다.
+            </p>
+            <div class="grid-2">
+                <div>
+                    <div style="font-weight:700; margin-bottom:12px; color:var(--blue);">InitialIndexingWorker</div>
+                    <div class="flow">
+                        <div class="flow-step">
+                            <div class="flow-dot" style="background:var(--blue)">1</div>
+                            <div class="flow-title">CMS 연결 & 전체 스캔</div>
+                            <div class="flow-desc">sync_sources에 등록된 CMS 소스에 접속하여 전체 파일 목록을 조회</div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-dot" style="background:var(--blue)">2</div>
+                            <div class="flow-title">파일 정보 파싱</div>
+                            <div class="flow-desc">파일명, 경로, 크기, 수정일 등 메타데이터 추출</div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-dot" style="background:var(--blue)">3</div>
+                            <div class="flow-title">DB 저장</div>
+                            <div class="flow-desc"><span class="tag tag-green">UPSERT</span> legacy_cms_files 테이블에 색인 결과 저장</div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <div style="font-weight:700; margin-bottom:12px; color:var(--cyan);">IncrementalScanWorker</div>
+                    <div class="flow">
+                        <div class="flow-step">
+                            <div class="flow-dot" style="background:var(--cyan)">1</div>
+                            <div class="flow-title">마지막 스캔 시점 확인</div>
+                            <div class="flow-desc">sync_sources.last_scan_at 이후 변경 사항만 조회</div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-dot" style="background:var(--cyan)">2</div>
+                            <div class="flow-title">변경된 파일만 스캔</div>
+                            <div class="flow-desc"><span class="tag tag-purple">Cron: 5분마다</span> 자동 실행</div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-dot" style="background:var(--cyan)">3</div>
+                            <div class="flow-title">신규 파일 발견 시 이벤트 발행</div>
+                            <div class="flow-desc"><span class="tag tag-green">EMIT</span> incremental-scan:completed → 다음 단계 트리거</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="callout callout-blue" style="margin-top:16px;">
+                <div class="callout-title">사용되는 DB 테이블</div>
+                <span class="tag tag-cyan">sync_sources</span> <span class="tag tag-cyan">legacy_cms_files</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- STEP 2: Grouping -->
+    <div class="process-block" id="p2">
+        <div class="process-header" onclick="toggleBlock('p2')">
+            <div class="num" style="background:var(--cyan-dim); color:var(--cyan);">2</div>
+            <div class="title">에피소드 그루핑 — LLM 기반 파일 → 에피소드 매칭</div>
+            <div class="eng">PreMatching → EpisodeGrouping</div>
+            <div class="chevron">▶</div>
+        </div>
+        <div class="process-body">
+            <p style="font-size:14px; color:var(--text2); margin-bottom:20px;">
+                CMS에서 수집된 개별 파일들을 "어떤 프로그램의 몇 회차인지" 판별하여 에피소드 단위로 묶는 단계입니다.
+                <strong>LLM(대규모 언어모델)</strong>이 파일명 패턴을 분석하여 자동으로 그루핑합니다.
+            </p>
+            <div class="grid-2">
+                <div>
+                    <div style="font-weight:700; margin-bottom:12px; color:var(--cyan);">PreMatchingWorker</div>
+                    <div class="flow">
+                        <div class="flow-step">
+                            <div class="flow-dot" style="background:var(--cyan)">1</div>
+                            <div class="flow-title">미매칭 파일 조회</div>
+                            <div class="flow-desc">groupingStatus가 pending인 파일들 조회</div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-dot" style="background:var(--cyan)">2</div>
+                            <div class="flow-title">프로그램 패턴 매칭</div>
+                            <div class="flow-desc">파일명에서 프로그램명/회차를 추출하여 ongoing 프로그램과 매칭</div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-dot" style="background:var(--cyan)">3</div>
+                            <div class="flow-title">매칭 결과 저장</div>
+                            <div class="flow-desc">matched 또는 unmatched로 상태 업데이트</div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <div style="font-weight:700; margin-bottom:12px; color:var(--blue);">EpisodeGroupingPersistenceWorker</div>
+                    <div class="flow">
+                        <div class="flow-step">
+                            <div class="flow-dot" style="background:var(--blue)">1</div>
+                            <div class="flow-title">LLM 파일 그루핑</div>
+                            <div class="flow-desc">AI가 파일명·메타데이터를 분석하여 에피소드 단위로 그루핑</div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-dot" style="background:var(--blue)">2</div>
+                            <div class="flow-title">에피소드 + 세그먼트 생성</div>
+                            <div class="flow-desc"><span class="tag tag-green">INSERT</span> episodes, episode_segments 테이블에 저장</div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-dot" style="background:var(--blue)">3</div>
+                            <div class="flow-title">그루핑 완료 이벤트</div>
+                            <div class="flow-desc"><span class="tag tag-purple">Cron: 매일 18시</span> 또는 이벤트 트리거</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="callout callout-blue" style="margin-top:16px;">
+                <div class="callout-title">사용되는 DB 테이블</div>
+                <span class="tag tag-cyan">legacy_cms_files</span> <span class="tag tag-cyan">programs</span> <span class="tag tag-cyan">episodes</span> <span class="tag tag-cyan">episode_segments</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- STEP 3: Download & Merge -->
+    <div class="process-block" id="p3">
+        <div class="process-header" onclick="toggleBlock('p3')">
+            <div class="num" style="background:var(--green-dim); color:var(--green);">3</div>
+            <div class="title">다운로드 & 병합 — CMS 파일 → YouTube용 MP4</div>
+            <div class="eng">Download → Merge → AnalysisSplitter</div>
+            <div class="chevron">▶</div>
+        </div>
+        <div class="process-body">
+            <p style="font-size:14px; color:var(--text2); margin-bottom:20px;">
+                그루핑된 에피소드의 실제 영상 파일을 CMS에서 다운로드하고, 여러 세그먼트를 하나의 YouTube용 MP4로 병합합니다.
+                이후 AI 분석을 위해 50분 단위로 분할합니다.
+            </p>
+
+            <table class="data-table" style="margin-bottom:20px;">
+                <thead>
+                    <tr><th>워커</th><th>역할</th><th>핵심 동작</th><th>출력물</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="worker-name">EpisodeDownloadWorker</td>
+                        <td>CMS에서 물리 파일 다운로드</td>
+                        <td>CMS Scanner로 다운로드 스트림 → BucketService에 저장</td>
+                        <td>개별 세그먼트 파일들</td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name">EpisodeMergeNew</td>
+                        <td>세그먼트 → MP4 병합</td>
+                        <td>Timeline API로 병합 + YouTube 프리셋 인코딩<br>
+                            <span class="tag tag-orange">최적화</span> 단일 영상 &lt;30분이면 인코딩 없이 Passthrough</td>
+                        <td><span class="mono" style="font-size:12px; color:var(--cyan)">episode-{id}-mix-youtube.mp4</span><br>
+                            <span class="mono" style="font-size:12px; color:var(--cyan)">episode-{id}-clean-youtube.mp4</span><br>
+                            <span class="mono" style="font-size:12px; color:var(--cyan)">episode-{id}-thumbnail.jpg</span></td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name">EpisodeAnalysisSplitter</td>
+                        <td>AI 분석용 분할</td>
+                        <td>Master MP4를 50분 단위로 균등 분할<br>
+                            <span class="tag tag-red">5분 미만 → skipped</span>
+                            <span class="tag tag-blue">50분 이하 → 분할 없음</span></td>
+                        <td><span class="mono" style="font-size:12px; color:var(--cyan)">episode-{id}-analysis-{n}.mp4</span></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-orange">
+                <div class="callout-title">🔒 이 단계 완료 후 → 수동 승인 필요</div>
+                splitted 상태가 되면 관리자가 직접 확인하고 승인해야 AI 분석이 시작됩니다. <strong>자동으로 넘어가지 않습니다.</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- STEP 4: AI Analysis -->
+    <div class="process-block" id="p4">
+        <div class="process-header" onclick="toggleBlock('p4')">
+            <div class="num" style="background:var(--orange-dim); color:var(--orange);">4</div>
+            <div class="title">AI 분석 — Gemini 기반 영상 분석 파이프라인</div>
+            <div class="eng">Upload → Prep → Scene → Clip / Shorts / PPL</div>
+            <div class="chevron">▶</div>
+        </div>
+        <div class="process-body">
+            <p style="font-size:14px; color:var(--text2); margin-bottom:20px;">
+                Google Gemini API에 영상을 업로드하고, AI가 장면 분석 → 클립 추천 → 쇼츠 추천 → PPL 감지를 순차적으로 수행합니다.
+                이 단계가 AENA의 <strong>핵심 가치</strong>이며, 시스템의 존재 이유입니다.
+            </p>
+
+            <table class="data-table" style="margin-bottom:20px;">
+                <thead>
+                    <tr><th>워커</th><th>역할</th><th>상세</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="worker-name">GeminiVideoUploadWorker</td>
+                        <td>Gemini에 영상 업로드</td>
+                        <td>분석용 MP4를 Gemini File API에 업로드, 파일 URI/hash/만료일 저장<br>
+                            <span class="tag tag-red">⚠️ 파일은 만료됨 → GeminiFileReuploadWorker가 재업로드 담당</span></td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name">GeminiAnalysisPrepWorker</td>
+                        <td>분석 레코드 초기화</td>
+                        <td>각 분석 유형(Scene, Clip, Shorts, PPL)에 대한 기본 레코드 생성</td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name">GeminiSceneAnalysisWorker</td>
+                        <td style="color:var(--orange); font-weight:600;">🎯 장면(Scene) 분석</td>
+                        <td>AI가 영상을 시청하여 장면별 시작/종료 시간, 장면 설명, 분위기, 주요 인물 등을 분석<br>
+                            → 이 결과가 Clip/Shorts 분석의 입력이 됨</td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name">GeminiClipAnalysisWorker</td>
+                        <td>클립 추천</td>
+                        <td>Scene 분석 결과를 기반으로 5~10분 하이라이트 클립 구간 추천</td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name">GeminiShortsAnalysisWorker</td>
+                        <td>쇼츠 추천</td>
+                        <td>30~90초 세로형(9:16) 쇼츠 구간 추천 + 16:9→9:16 화면비 변환 포인트</td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name">GeminiPplAnalysisWorker</td>
+                        <td>PPL 감지</td>
+                        <td>간접광고(Product Placement) 노출 구간 및 브랜드 자동 식별</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-green">
+                <div class="callout-title">분석 흐름 순서</div>
+                <div class="state-row" style="padding:8px 0;">
+                    <div class="state-box" style="background:var(--blue-dim); border-color:var(--blue); color:var(--blue); font-size:12px;">Upload</div>
+                    <div class="state-arrow">→</div>
+                    <div class="state-box" style="background:var(--purple-dim); border-color:var(--purple); color:var(--purple); font-size:12px;">Prep</div>
+                    <div class="state-arrow">→</div>
+                    <div class="state-box" style="background:var(--orange-dim); border-color:var(--orange); color:var(--orange); font-size:12px;">Scene 분석</div>
+                    <div class="state-arrow">→</div>
+                    <div style="display:flex; flex-direction:column; gap:6px;">
+                        <div class="state-box" style="background:var(--green-dim); border-color:var(--green); color:var(--green); font-size:12px;">Clip 분석</div>
+                        <div class="state-box" style="background:var(--cyan-dim); border-color:var(--cyan); color:var(--cyan); font-size:12px;">Shorts 분석</div>
+                    </div>
+                </div>
+                <div style="font-size:13px; color:var(--text2); margin-top:4px;">PPL 분석은 Scene 분석과 병렬로 실행됩니다.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- STEP 5: Distribution -->
+    <div class="process-block" id="p5">
+        <div class="process-header" onclick="toggleBlock('p5')">
+            <div class="num" style="background:var(--purple-dim); color:var(--purple);">5</div>
+            <div class="title">배포 & 스케줄링 — 클립 내보내기 → YouTube 업로드</div>
+            <div class="eng">ClipExport → ClipUpload → YouTubeMetadata</div>
+            <div class="chevron">▶</div>
+        </div>
+        <div class="process-body">
+            <p style="font-size:14px; color:var(--text2); margin-bottom:20px;">
+                AI가 추천한 클립/쇼츠를 검토(reviewed) 후, 실제 영상을 잘라내고(export), YouTube용 메타데이터를 AI가 생성하고, 스케줄에 따라 업로드합니다.
+            </p>
+
+            <table class="data-table" style="margin-bottom:20px;">
+                <thead>
+                    <tr><th>워커</th><th>역할</th><th>상세</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="worker-name">EpisodeCustomClipExport</td>
+                        <td>클립 영상 렌더링</td>
+                        <td>Intro + 선택된 Scene들 + Outro + Overlay를 조합하여 최종 클립 영상 생성<br>
+                            Timeline API로 렌더링 → <span class="mono" style="font-size:11px; color:var(--cyan)">episode_media (type=custom-clip)</span></td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name">EpisodeCustomClipUpload</td>
+                        <td>Gemini 업로드 (메타데이터 생성용)</td>
+                        <td>내보낸 클립을 Gemini에 업로드하여 AI가 영상을 "시청"할 수 있게 준비</td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name">EpisodeCustomClipYoutubeMetadata</td>
+                        <td style="color:var(--purple); font-weight:600;">🎯 YouTube 메타데이터 AI 생성</td>
+                        <td>Gemini가 클립 영상을 분석하여 자동 생성:<br>
+                            <span class="tag tag-purple">제목</span>
+                            <span class="tag tag-purple">설명</span>
+                            <span class="tag tag-purple">태그</span>
+                            <span class="tag tag-purple">썸네일 타임스탬프</span></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-blue">
+                <div class="callout-title">클립 상태 흐름</div>
+                <div class="state-row" style="padding:8px 0;">
+                    <div class="state-box" style="background:var(--green-dim); border-color:var(--green); color:var(--green); font-size:12px;">reviewed</div>
+                    <div class="state-arrow">→</div>
+                    <div class="state-box" style="background:var(--blue-dim); border-color:var(--blue); color:var(--blue); font-size:12px;">exported</div>
+                    <div class="state-arrow">→</div>
+                    <div class="state-box" style="background:var(--purple-dim); border-color:var(--purple); color:var(--purple); font-size:12px;">uploaded</div>
+                    <div class="state-arrow">→</div>
+                    <div class="state-box" style="background:var(--orange-dim); border-color:var(--orange); color:var(--orange); font-size:12px;">metadata-generated</div>
+                </div>
+            </div>
+
+            <p style="font-size:14px; color:var(--text2); margin-top:16px;">
+                <strong>스케줄 관리 UI</strong>에서 캘린더 형태로 업로드 일정을 관리하며, 플랫폼·상태·프로그램별 필터링이 가능합니다.
+            </p>
+        </div>
+    </div>
+
+    <!-- STEP 6: Reporting -->
+    <div class="process-block" id="p6">
+        <div class="process-header" onclick="toggleBlock('p6')">
+            <div class="num" style="background:var(--pink-dim); color:var(--pink);">6</div>
+            <div class="title">분석 & 리포팅 — YouTube Analytics + AI 인사이트</div>
+            <div class="eng">SyncChannels → SyncPlaylists → SyncAnalytics → AIInsight</div>
+            <div class="chevron">▶</div>
+        </div>
+        <div class="process-body">
+            <p style="font-size:14px; color:var(--text2); margin-bottom:20px;">
+                YouTube 채널/영상의 성과 데이터를 매일 자동 수집하고, AI가 주간/월간 인사이트를 자동 생성합니다.
+            </p>
+
+            <table class="data-table" style="margin-bottom:20px;">
+                <thead>
+                    <tr><th>워커</th><th>주기</th><th>역할</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="worker-name">YouTubeSyncChannelsWorker</td>
+                        <td><span class="tag tag-purple">매일 20시</span></td>
+                        <td>채널 정보 동기화 (구독자 수, 영상 수, 조회 수 등)</td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name">YouTubeSyncPlaylistsWorker</td>
+                        <td><span class="tag tag-purple">매일 21시</span></td>
+                        <td>재생목록 & 영상 목록 동기화, N:M 관계 매핑</td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name">YouTubeSyncAnalyticsWorker</td>
+                        <td><span class="tag tag-purple">매일 04시</span></td>
+                        <td>채널 일일 통계 + 영상별 일일 통계 수집 (조회수, 시청시간, 수익 등)</td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name">SpriteGeneratorWorker</td>
+                        <td><span class="tag tag-blue">이벤트</span></td>
+                        <td>타임라인 미리보기용 스프라이트 이미지 생성 (1초 간격, 10열, 160px)</td>
+                    </tr>
+                    <tr>
+                        <td class="worker-name" style="color:var(--pink)">AIInsightWorker</td>
+                        <td><span class="tag tag-purple">매일</span></td>
+                        <td style="color:var(--pink); font-weight:600;">🎯 AI가 카테고리별 성과·트렌드·추천 인사이트를 자동 생성<br>
+                            <span style="font-weight:400; color:var(--text2)">매일: weekly / 월요일: weekly+monthly / 1일: all</span></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-green">
+                <div class="callout-title">대시보드에서 제공하는 데이터</div>
+                <span class="tag tag-green">구독자 증감 추이</span>
+                <span class="tag tag-green">콘텐츠 성과 (최근/인기 영상)</span>
+                <span class="tag tag-green">영상별 분석</span>
+                <span class="tag tag-green">수익 분석</span>
+                <span class="tag tag-green">고급 분석</span>
+                <span class="tag tag-pink">AI LLM 분석 인사이트</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 5: External Dependencies -->
+<div class="section">
+    <div class="section-header">
+        <div class="section-num">5</div>
+        <div>
+            <div class="section-title">외부 의존성 & 기술 스택</div>
+            <div class="section-sub">이 시스템이 의존하는 외부 서비스와 기술</div>
+        </div>
+    </div>
+
+    <div class="ext-grid">
+        <div class="ext-item" style="border-left: 3px solid var(--orange);">
+            <div class="name">🤖 Google Gemini API</div>
+            <div class="role">
+                영상 업로드, 장면 분석, 클립/쇼츠 추천, PPL 감지, YouTube 메타데이터 생성 등 <strong>모든 AI 분석의 핵심 엔진</strong>
+            </div>
+            <div style="margin-top:8px;">
+                <span class="tag tag-orange">6개 워커가 직접 호출</span>
+                <span class="tag tag-red">파일 만료 관리 필요</span>
+            </div>
+        </div>
+        <div class="ext-item" style="border-left: 3px solid var(--red);">
+            <div class="name">📺 YouTube Data API</div>
+            <div class="role">
+                채널 정보 조회, 재생목록 동기화, 영상 메타데이터 조회, 업로드 기능
+            </div>
+            <div style="margin-top:8px;">
+                <span class="tag tag-red">OAuth 토큰 관리</span>
+                <span class="tag tag-red">API 할당량 제한</span>
+            </div>
+        </div>
+        <div class="ext-item" style="border-left: 3px solid var(--pink);">
+            <div class="name">📊 YouTube Analytics API</div>
+            <div class="role">
+                일일 채널/영상 통계 수집 (조회수, 시청시간, 구독자 변동, 수익 데이터)
+            </div>
+            <div style="margin-top:8px;">
+                <span class="tag tag-pink">2일 지연 데이터</span>
+            </div>
+        </div>
+        <div class="ext-item" style="border-left: 3px solid var(--blue);">
+            <div class="name">🗄️ KT CMS</div>
+            <div class="role">
+                방송 원본 파일이 저장된 KT 내부 콘텐츠 관리 시스템. 파일 스캔 및 다운로드 소스.
+            </div>
+            <div style="margin-top:8px;">
+                <span class="tag tag-blue">접근 크리덴셜 필요</span>
+            </div>
+        </div>
+        <div class="ext-item" style="border-left: 3px solid var(--green);">
+            <div class="name">🐘 PostgreSQL + PGBoss</div>
+            <div class="role">
+                메인 DB + Job Queue 엔진. 모든 워커가 PGBoss 이벤트로 트리거되며, 상태 관리/배치 처리를 담당.
+            </div>
+            <div style="margin-top:8px;">
+                <span class="tag tag-green">이벤트 드리븐</span>
+                <span class="tag tag-green">Singleton 큐</span>
+            </div>
+        </div>
+        <div class="ext-item" style="border-left: 3px solid var(--purple);">
+            <div class="name">🎥 FFmpeg / Timeline API</div>
+            <div class="role">
+                영상 병합, 인코딩, 분할, 썸네일 추출, 스프라이트 생성 등 모든 영상 처리 담당.
+            </div>
+            <div style="margin-top:8px;">
+                <span class="tag tag-purple">Resumable 인코딩</span>
+                <span class="tag tag-purple">Stream Copy</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 6: 실제 사용자 시나리오 -->
+<div class="section">
+    <div class="section-header">
+        <div class="section-num">6</div>
+        <div>
+            <div class="section-title">실제 사용 시나리오</div>
+            <div class="section-sub">운영자 관점에서 AENA를 어떻게 쓰는가</div>
+        </div>
+    </div>
+
+    <div class="user-scenario">
+        <div class="scenario-title">
+            <span style="font-size:20px;">📺</span>
+            시나리오: "나는 SOLO" 231회 방송 후 YouTube 클립 배포
+        </div>
+        <div class="scenario-steps">
+            <div class="scenario-step">
+                <div class="s-icon" style="background:var(--blue-dim); color:var(--blue);">📁</div>
+                <div class="s-label">CMS 등록</div>
+                <div class="s-detail">방송 후 CMS에<br>원본 파일 저장</div>
+                <div class="s-auto tag tag-blue">방송팀 작업</div>
+            </div>
+            <div class="scenario-step">
+                <div class="s-icon" style="background:var(--cyan-dim); color:var(--cyan);">🔄</div>
+                <div class="s-label">자동 감지</div>
+                <div class="s-detail">5분 내 자동 스캔<br>→ 에피소드 생성</div>
+                <div class="s-auto tag tag-green">자동</div>
+            </div>
+            <div class="scenario-step">
+                <div class="s-icon" style="background:var(--green-dim); color:var(--green);">🎬</div>
+                <div class="s-label">자동 병합</div>
+                <div class="s-detail">MP4 병합<br>+ 썸네일 추출</div>
+                <div class="s-auto tag tag-green">자동</div>
+            </div>
+            <div class="scenario-step">
+                <div class="s-icon" style="background:var(--orange-dim); color:var(--orange);">✅</div>
+                <div class="s-label">승인</div>
+                <div class="s-detail">관리자가 영상 확인<br>후 분석 승인 클릭</div>
+                <div class="s-auto tag tag-orange">수동</div>
+            </div>
+            <div class="scenario-step">
+                <div class="s-icon" style="background:var(--purple-dim); color:var(--purple);">🤖</div>
+                <div class="s-label">AI 분석</div>
+                <div class="s-detail">장면/클립/쇼츠<br>/PPL 자동 분석</div>
+                <div class="s-auto tag tag-green">자동</div>
+            </div>
+            <div class="scenario-step">
+                <div class="s-icon" style="background:var(--pink-dim); color:var(--pink);">👀</div>
+                <div class="s-label">클립 검토</div>
+                <div class="s-detail">AI 추천 클립 중<br>배포할 것 선택</div>
+                <div class="s-auto tag tag-orange">수동</div>
+            </div>
+            <div class="scenario-step">
+                <div class="s-icon" style="background:var(--green-dim); color:var(--green);">📤</div>
+                <div class="s-label">자동 배포</div>
+                <div class="s-detail">렌더링 → 메타데이터<br>→ 스케줄 업로드</div>
+                <div class="s-auto tag tag-green">자동</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="callout callout-green" style="margin-top:8px;">
+        <div class="callout-title">운영자가 실제로 하는 일은 딱 2가지</div>
+        <strong>① 분석 승인 버튼 클릭</strong> (영상 품질 확인 후) &nbsp;&nbsp;
+        <strong>② AI 추천 클립 검토/선택</strong> (배포할 클립 결정)<br>
+        나머지 전체 프로세스(수집 → 그루핑 → 병합 → 분석 → 렌더링 → 메타데이터 → 업로드 → 통계 수집 → 인사이트)는 <strong>100% 자동</strong>입니다.
+    </div>
+</div>
+
+<!-- Section 7: DB Schema Overview -->
+<div class="section">
+    <div class="section-header">
+        <div class="section-num">7</div>
+        <div>
+            <div class="section-title">데이터 구조 개요</div>
+            <div class="section-sub">파이프라인에서 사용되는 주요 DB 테이블</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="db-group">
+            <div class="db-group-title" style="background:var(--blue-dim); color:var(--blue);">CMS & 소스 관리</div>
+            <div class="db-tables">
+                <div class="db-t">sync_sources</div>
+                <div class="db-t">legacy_cms_files</div>
+            </div>
+        </div>
+        <div class="db-group">
+            <div class="db-group-title" style="background:var(--cyan-dim); color:var(--cyan);">콘텐츠 핵심</div>
+            <div class="db-tables">
+                <div class="db-t">programs</div>
+                <div class="db-t">episodes</div>
+                <div class="db-t">episode_segments</div>
+                <div class="db-t">episode_files</div>
+                <div class="db-t">episode_media</div>
+                <div class="db-t">files</div>
+            </div>
+        </div>
+        <div class="db-group">
+            <div class="db-group-title" style="background:var(--orange-dim); color:var(--orange);">AI 분석</div>
+            <div class="db-tables">
+                <div class="db-t">custom_clip_gemini_files</div>
+                <div class="db-t">episode_custom_clips</div>
+                <div class="db-t">episode_custom_clip_scenes</div>
+                <div class="db-t">custom_clip_youtube_metadata</div>
+                <div class="db-t">ai_insights</div>
+            </div>
+        </div>
+        <div class="db-group">
+            <div class="db-group-title" style="background:var(--pink-dim); color:var(--pink);">YouTube 연동</div>
+            <div class="db-tables">
+                <div class="db-t">youtube_channels</div>
+                <div class="db-t">youtube_channel_tokens</div>
+                <div class="db-t">youtube_playlists</div>
+                <div class="db-t">youtube_videos</div>
+                <div class="db-t">youtube_video_playlists</div>
+                <div class="db-t">youtube_analytics_daily</div>
+                <div class="db-t">youtube_analytics_video_daily</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+</div><!-- /container -->
+
+<div style="text-align:center; padding:40px; color:var(--text2); font-size:12px; border-top:1px solid var(--border);">
+    AENA Service Process Analysis · Generated from STEP AI 회사소개서 + Worker Pipeline Architecture · Confidential
+</div>
+
+<script>
+function toggleBlock(id) {
+    document.getElementById(id).classList.toggle('open');
+}
+</script>
+
 </body>
 </html>

@@ -1,25 +1,2517 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>아키텍처 분석</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      background: #0d1117;
-      color: #FAFAFA;
-      font-family: 'Noto Sans KR', sans-serif;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      height: 100vh;
-      font-size: 14px;
-      color: #71717A;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Worker Pipeline Architecture - AENA</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #21262d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --border-color: #30363d;
+            --accent-blue: #58a6ff;
+            --accent-green: #3fb950;
+            --accent-purple: #a371f7;
+            --accent-orange: #d29922;
+            --accent-red: #f85149;
+            --accent-cyan: #39c5cf;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        h2 {
+            font-size: 1.5rem;
+            margin: 2rem 0 1rem;
+            color: var(--text-primary);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.5rem;
+        }
+
+        h3 {
+            font-size: 1.2rem;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--accent-blue);
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            margin-bottom: 2rem;
+        }
+
+        .section {
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .mermaid {
+            background-color: var(--bg-tertiary);
+            border-radius: 6px;
+            padding: 1rem;
+            overflow-x: auto;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 1.5rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        th, td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background-color: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        td {
+            color: var(--text-secondary);
+        }
+
+        td:first-child {
+            color: var(--accent-cyan);
+            font-family: 'SF Mono', 'Consolas', monospace;
+            font-size: 0.85rem;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .badge-cron { background-color: rgba(163, 113, 247, 0.2); color: var(--accent-purple); }
+        .badge-event { background-color: rgba(59, 185, 80, 0.2); color: var(--accent-green); }
+        .badge-ondemand { background-color: rgba(210, 153, 34, 0.2); color: var(--accent-orange); }
+
+        .legend {
+            display: flex;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.5rem;
+        }
+
+        .tab {
+            padding: 0.5rem 1rem;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        .tab:hover {
+            background-color: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .tab.active {
+            background-color: var(--accent-blue);
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .status-flow {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .status {
+            padding: 0.3rem 0.6rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-family: monospace;
+        }
+
+        .status-pending { background-color: rgba(139, 148, 158, 0.2); color: var(--text-secondary); }
+        .status-downloading { background-color: rgba(88, 166, 255, 0.2); color: var(--accent-blue); }
+        .status-downloaded { background-color: rgba(88, 166, 255, 0.3); color: var(--accent-blue); }
+        .status-merged { background-color: rgba(163, 113, 247, 0.2); color: var(--accent-purple); }
+        .status-splitted { background-color: rgba(210, 153, 34, 0.2); color: var(--accent-orange); }
+        .status-uploaded { background-color: rgba(57, 197, 207, 0.2); color: var(--accent-cyan); }
+        .status-analyzed { background-color: rgba(59, 185, 80, 0.2); color: var(--accent-green); }
+        .status-ready { background-color: rgba(59, 185, 80, 0.3); color: var(--accent-green); }
+
+        .arrow {
+            color: var(--text-secondary);
+        }
+
+        code {
+            background-color: var(--bg-tertiary);
+            padding: 0.2rem 0.4rem;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            color: var(--accent-cyan);
+        }
+
+        /* Accordion styles */
+        .accordion {
+            margin-bottom: 0.5rem;
+        }
+
+        .accordion-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem;
+            background-color: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .accordion-header:hover {
+            background-color: #2d333b;
+        }
+
+        .accordion-header.active {
+            border-radius: 6px 6px 0 0;
+            border-bottom: none;
+        }
+
+        .accordion-icon {
+            font-size: 0.8rem;
+            transition: transform 0.2s;
+            color: var(--text-secondary);
+        }
+
+        .accordion-header.active .accordion-icon {
+            transform: rotate(90deg);
+        }
+
+        .accordion-title {
+            font-weight: 600;
+            color: var(--accent-cyan);
+            font-family: 'SF Mono', 'Consolas', monospace;
+        }
+
+        .accordion-subtitle {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+
+        .accordion-content {
+            display: none;
+            padding: 1rem;
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-top: none;
+            border-radius: 0 0 6px 6px;
+        }
+
+        .accordion-content.active {
+            display: block;
+        }
+
+        .step-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .step-item {
+            display: flex;
+            gap: 1rem;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .step-item:last-child {
+            border-bottom: none;
+        }
+
+        .step-number {
+            flex-shrink: 0;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--accent-blue);
+            color: white;
+            border-radius: 50%;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-title {
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .step-desc {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+
+        .step-detail {
+            margin-top: 0.5rem;
+            padding: 0.5rem;
+            background-color: var(--bg-tertiary);
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+
+        .step-detail code {
+            font-size: 0.75rem;
+        }
+
+        .db-ops {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .db-op {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+        }
+
+        .db-op-read { background-color: rgba(88, 166, 255, 0.15); color: var(--accent-blue); }
+        .db-op-write { background-color: rgba(59, 185, 80, 0.15); color: var(--accent-green); }
+        .db-op-update { background-color: rgba(210, 153, 34, 0.15); color: var(--accent-orange); }
+        .db-op-emit { background-color: rgba(163, 113, 247, 0.15); color: var(--accent-purple); }
+
+    </style>
 </head>
 <body>
-  아키텍처 분석 콘텐츠 로딩 대기중...
+    <div class="container">
+        <h1>Worker Pipeline Architecture</h1>
+        <p class="subtitle">AENA - PGBoss 기반 에피소드 처리 파이프라인</p>
+
+        <!-- Main Pipeline -->
+        <div class="section">
+            <h2>Main Pipeline Flow</h2>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #58a6ff;"></div>
+                    <span>Worker</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #3fb950;"></div>
+                    <span>Event</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #a371f7;"></div>
+                    <span>Manual Action</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #d29922;"></div>
+                    <span>Status Change</span>
+                </div>
+            </div>
+            <div class="mermaid">
+flowchart TB
+    subgraph CMS["CMS Scan & Indexing"]
+        trigger["sync-source:trigger-requested"]
+        initial["InitialIndexingWorker"]
+        initialEvent["initial-indexing:completed"]
+        incremental["IncrementalScanWorker"]
+        incrementalEvent["incremental-scan:completed"]
+
+        trigger --> initial
+        initial --> initialEvent
+        initialEvent --> incremental
+        incremental --> incrementalEvent
+    end
+
+    subgraph Grouping["Episode Grouping"]
+        preMatch["PreMatchingWorker"]
+        preMatchEvent["pre-matching:completed"]
+        grouping["EpisodeGroupingPersistenceWorker"]
+        groupingEvent["episode:grouping-completed"]
+
+        preMatch --> preMatchEvent
+        preMatchEvent --> grouping
+        grouping --> groupingEvent
+    end
+
+    subgraph Download["Download & Merge"]
+        download["EpisodeDownloadWorker"]
+        downloadEvent["episode:download-completed"]
+        merge["EpisodeMergeNew"]
+        mergeEvent["episode:merge-completed"]
+        splitter["EpisodeAnalysisSplitter"]
+
+        download --> downloadEvent
+        downloadEvent --> merge
+        merge --> mergeEvent
+        mergeEvent --> splitter
+    end
+
+    subgraph Approval["Manual Approval"]
+        splitted[/"Episode: splitted"/]
+        approval{{"Manual Approval"}}
+        approved["episode:analysis-approved"]
+
+        splitter --> splitted
+        splitted --> approval
+        approval --> approved
+    end
+
+    subgraph AI["AI Analysis (Gemini)"]
+        upload["GeminiVideoUploadWorker"]
+        uploadEvent["episode:upload-completed"]
+        analysis["GeminiAnalysisPrepWorker"]
+        sceneReq["scene-analysis:requested"]
+
+        scene["GeminiSceneAnalysisWorker"]
+        clip["GeminiClipAnalysisWorker"]
+        shorts["GeminiShortsAnalysisWorker"]
+        ppl["GeminiPplAnalysisWorker"]
+
+        upload --> uploadEvent
+        uploadEvent --> analysis
+        analysis --> sceneReq
+        sceneReq --> scene
+        sceneReq --> ppl
+        scene --> clip
+        scene --> shorts
+    end
+
+    incrementalEvent --> Grouping
+    groupingEvent --> Download
+    approved --> AI
+
+    style initial fill:#1f6feb,stroke:#58a6ff
+    style incremental fill:#1f6feb,stroke:#58a6ff
+    style preMatch fill:#1f6feb,stroke:#58a6ff
+    style grouping fill:#1f6feb,stroke:#58a6ff
+    style download fill:#1f6feb,stroke:#58a6ff
+    style merge fill:#1f6feb,stroke:#58a6ff
+    style splitter fill:#1f6feb,stroke:#58a6ff
+    style upload fill:#1f6feb,stroke:#58a6ff
+    style analysis fill:#1f6feb,stroke:#58a6ff
+    style scene fill:#1f6feb,stroke:#58a6ff
+    style clip fill:#1f6feb,stroke:#58a6ff
+    style shorts fill:#1f6feb,stroke:#58a6ff
+    style ppl fill:#1f6feb,stroke:#58a6ff
+
+    style initialEvent fill:#238636,stroke:#3fb950
+    style incrementalEvent fill:#238636,stroke:#3fb950
+    style preMatchEvent fill:#238636,stroke:#3fb950
+    style groupingEvent fill:#238636,stroke:#3fb950
+    style downloadEvent fill:#238636,stroke:#3fb950
+    style mergeEvent fill:#238636,stroke:#3fb950
+    style uploadEvent fill:#238636,stroke:#3fb950
+    style sceneReq fill:#238636,stroke:#3fb950
+    style approved fill:#238636,stroke:#3fb950
+
+    style approval fill:#8957e5,stroke:#a371f7
+    style splitted fill:#9e6a03,stroke:#d29922
+            </div>
+        </div>
+
+        <!-- Episode State Machine -->
+        <div class="section">
+            <h2>Episode State Machine</h2>
+            <div class="mermaid">
+stateDiagram-v2
+    [*] --> pending: Episode Created
+
+    pending --> downloading: Download Started
+    downloading --> downloaded: All Files Downloaded
+
+    downloaded --> merging: Merge Started
+    merging --> merged: Video Merged
+
+    merged --> splitted: Analysis Split Done
+
+    splitted --> analysis_approved: Manual Approval
+
+    analysis_approved --> uploaded: Gemini Upload Done
+    uploaded --> analyzed: Analysis Complete
+
+    analyzed --> ready: Final Ready
+
+    pending --> skipped: Too Short / CMS Deleted
+    merged --> skipped: Duration < 5min
+
+    note right of splitted
+        Manual approval required
+        before AI analysis
+    end note
+
+    note right of analyzed
+        Scene, Clip, Shorts,
+        PPL analysis completed
+    end note
+            </div>
+
+            <h3>Status Flow</h3>
+            <div class="status-flow">
+                <span class="status status-pending">pending</span>
+                <span class="arrow">→</span>
+                <span class="status status-downloading">downloading</span>
+                <span class="arrow">→</span>
+                <span class="status status-downloaded">downloaded</span>
+                <span class="arrow">→</span>
+                <span class="status status-merged">merged</span>
+                <span class="arrow">→</span>
+                <span class="status status-splitted">splitted</span>
+                <span class="arrow">→</span>
+                <span class="status status-uploaded">uploaded</span>
+                <span class="arrow">→</span>
+                <span class="status status-analyzed">analyzed</span>
+                <span class="arrow">→</span>
+                <span class="status status-ready">ready</span>
+            </div>
+        </div>
+
+        <!-- Worker Details -->
+        <div class="section">
+            <h2>Worker Specifications</h2>
+
+            <div class="tabs">
+                <button class="tab active" onclick="showTab('cms')">CMS Scan</button>
+                <button class="tab" onclick="showTab('grouping')">Grouping</button>
+                <button class="tab" onclick="showTab('download')">Download & Merge</button>
+                <button class="tab" onclick="showTab('ai')">AI Analysis</button>
+                <button class="tab" onclick="showTab('youtube')">YouTube</button>
+                <button class="tab" onclick="showTab('clip')">Clip Export</button>
+            </div>
+
+            <!-- CMS Scan Tab -->
+            <div id="cms" class="tab-content active">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Worker</th>
+                            <th>Triggers</th>
+                            <th>Emits</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>InitialIndexingWorker</td>
+                            <td>
+                                <span class="badge badge-ondemand">OnDemand</span>
+                                <span class="badge badge-event">Event</span>
+                            </td>
+                            <td><code>initial-indexing:completed</code></td>
+                            <td>CMS 파일 초기 색인</td>
+                        </tr>
+                        <tr>
+                            <td>IncrementalScanWorker</td>
+                            <td>
+                                <span class="badge badge-cron">*/5 * * * *</span>
+                                <span class="badge badge-ondemand">OnDemand</span>
+                                <span class="badge badge-event">Event</span>
+                            </td>
+                            <td><code>incremental-scan:completed</code></td>
+                            <td>CMS 파일 증분 스캔 (5분마다)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Grouping Tab -->
+            <div id="grouping" class="tab-content">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Worker</th>
+                            <th>Triggers</th>
+                            <th>Emits</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>PreMatchingWorker</td>
+                            <td>
+                                <span class="badge badge-event">episode-download:completed</span>
+                                <span class="badge badge-event">cms:files-imported</span>
+                            </td>
+                            <td><code>pre-matching:completed</code></td>
+                            <td>ongoing 프로그램과 사전 매칭</td>
+                        </tr>
+                        <tr>
+                            <td>EpisodeGroupingPersistenceWorker</td>
+                            <td>
+                                <span class="badge badge-cron">0 18 * * *</span>
+                                <span class="badge badge-event">incremental-scan:completed</span>
+                                <span class="badge badge-event">pre-matching:completed</span>
+                            </td>
+                            <td><code>episode:grouping-completed</code></td>
+                            <td>LLM 기반 파일 그룹핑 + DB 저장</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Download & Merge Tab -->
+            <div id="download" class="tab-content">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Worker</th>
+                            <th>Triggers</th>
+                            <th>Emits</th>
+                            <th>Status Change</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>EpisodeDownloadWorker</td>
+                            <td>
+                                <span class="badge badge-event">episode:grouping-completed</span>
+                                <span class="badge badge-event">episode:completeness-changed</span>
+                                <span class="badge badge-cron">0 * * * *</span>
+                            </td>
+                            <td><code>episode:download-completed</code></td>
+                            <td>pending → downloading → downloaded</td>
+                        </tr>
+                        <tr>
+                            <td>EpisodeMergeNew</td>
+                            <td>
+                                <span class="badge badge-event">episode:download-completed</span>
+                                <span class="badge badge-cron">0 * * * *</span>
+                                <span class="badge badge-ondemand">OnDemand</span>
+                            </td>
+                            <td><code>episode:merge-completed</code></td>
+                            <td>downloaded → merging → merged</td>
+                        </tr>
+                        <tr>
+                            <td>EpisodeAnalysisSplitter</td>
+                            <td>
+                                <span class="badge badge-event">episode:merge-completed</span>
+                                <span class="badge badge-cron">30 * * * *</span>
+                            </td>
+                            <td>-</td>
+                            <td>merged → splitted (수동 승인 대기)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- AI Analysis Tab -->
+            <div id="ai" class="tab-content">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Worker</th>
+                            <th>Triggers</th>
+                            <th>Emits</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>GeminiVideoUploadWorker</td>
+                            <td>
+                                <span class="badge badge-event">episode:analysis-approved</span>
+                                <span class="badge badge-ondemand">OnDemand</span>
+                            </td>
+                            <td><code>episode:upload-completed</code></td>
+                            <td>Gemini에 비디오 업로드</td>
+                        </tr>
+                        <tr>
+                            <td>GeminiAnalysisPrepWorker</td>
+                            <td>
+                                <span class="badge badge-event">episode:upload-completed</span>
+                                <span class="badge badge-ondemand">OnDemand</span>
+                            </td>
+                            <td><code>scene-analysis:requested</code></td>
+                            <td>기본 분석 레코드 생성</td>
+                        </tr>
+                        <tr>
+                            <td>GeminiSceneAnalysisWorker</td>
+                            <td><span class="badge badge-event">scene-analysis:requested</span></td>
+                            <td><code>clip-analysis:requested</code></td>
+                            <td>장면 분석</td>
+                        </tr>
+                        <tr>
+                            <td>GeminiClipAnalysisWorker</td>
+                            <td><span class="badge badge-event">clip-analysis:requested</span></td>
+                            <td>-</td>
+                            <td>클립 분석</td>
+                        </tr>
+                        <tr>
+                            <td>GeminiShortsAnalysisWorker</td>
+                            <td><span class="badge badge-event">shorts-analysis:requested</span></td>
+                            <td>-</td>
+                            <td>쇼츠 분석</td>
+                        </tr>
+                        <tr>
+                            <td>GeminiPplAnalysisWorker</td>
+                            <td><span class="badge badge-event">ppl-analysis:requested</span></td>
+                            <td>-</td>
+                            <td>PPL 분석</td>
+                        </tr>
+                        <tr>
+                            <td>GeminiFileReuploadWorker</td>
+                            <td><span class="badge badge-event">gemini-file:expired</span></td>
+                            <td>-</td>
+                            <td>만료된 파일 재업로드</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- YouTube Tab -->
+            <div id="youtube" class="tab-content">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Worker</th>
+                            <th>Triggers</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>YouTubeSyncChannelsWorker</td>
+                            <td><span class="badge badge-cron">0 20 * * *</span></td>
+                            <td>채널 정보 동기화 (매일 UTC 20시)</td>
+                        </tr>
+                        <tr>
+                            <td>YouTubeSyncAnalyticsWorker</td>
+                            <td><span class="badge badge-cron">0 21 * * *</span></td>
+                            <td>분석 데이터 동기화 (매일 UTC 21시)</td>
+                        </tr>
+                        <tr>
+                            <td>YouTubeTokenRefreshWorker</td>
+                            <td><span class="badge badge-cron">Periodic</span></td>
+                            <td>OAuth 토큰 갱신</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Clip Export Tab -->
+            <div id="clip" class="tab-content">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Worker</th>
+                            <th>Triggers</th>
+                            <th>Emits</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>EpisodeCustomClipExport</td>
+                            <td><span class="badge badge-event">clip:reviewed</span></td>
+                            <td><code>clip:export-completed</code></td>
+                            <td>클립 영상 추출</td>
+                        </tr>
+                        <tr>
+                            <td>EpisodeCustomClipUpload</td>
+                            <td><span class="badge badge-event">clip:export-completed</span></td>
+                            <td><code>clip:upload-completed</code></td>
+                            <td>클립 Gemini 업로드</td>
+                        </tr>
+                        <tr>
+                            <td>EpisodeCustomClipYoutubeMetadata</td>
+                            <td><span class="badge badge-event">clip:upload-completed</span></td>
+                            <td><code>clip:youtube-metadata-generated</code></td>
+                            <td>YouTube 메타데이터 생성</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Event Flow Matrix -->
+        <div class="section">
+            <h2>Event Flow Matrix</h2>
+
+            <div class="grid">
+                <div>
+                    <h3>Event → Worker Mapping</h3>
+                    <div class="mermaid">
+flowchart LR
+    subgraph Events
+        E1["episode:grouping-completed"]
+        E2["episode:download-completed"]
+        E3["episode:merge-completed"]
+        E4["episode:upload-completed"]
+        E5["scene-analysis:requested"]
+    end
+
+    subgraph Workers
+        W1["EpisodeDownloadWorker"]
+        W2["EpisodeMergeNew"]
+        W3["EpisodeAnalysisSplitter"]
+        W4["GeminiAnalysisPrepWorker"]
+        W5["GeminiSceneAnalysisWorker"]
+    end
+
+    E1 --> W1
+    E1 --> W2
+    E2 --> W2
+    E3 --> W3
+    E4 --> W4
+    E5 --> W5
+
+    style E1 fill:#238636,stroke:#3fb950
+    style E2 fill:#238636,stroke:#3fb950
+    style E3 fill:#238636,stroke:#3fb950
+    style E4 fill:#238636,stroke:#3fb950
+    style E5 fill:#238636,stroke:#3fb950
+    style W1 fill:#1f6feb,stroke:#58a6ff
+    style W2 fill:#1f6feb,stroke:#58a6ff
+    style W3 fill:#1f6feb,stroke:#58a6ff
+    style W4 fill:#1f6feb,stroke:#58a6ff
+    style W5 fill:#1f6feb,stroke:#58a6ff
+                    </div>
+                </div>
+
+                <div>
+                    <h3>Clip Export Pipeline</h3>
+                    <div class="mermaid">
+flowchart TB
+    reviewed["clip:reviewed"]
+    export["EpisodeCustomClipExport"]
+    exportDone["clip:export-completed"]
+    upload["EpisodeCustomClipUpload"]
+    uploadDone["clip:upload-completed"]
+    metadata["EpisodeCustomClipYoutubeMetadata"]
+    done["clip:youtube-metadata-generated"]
+
+    reviewed --> export
+    export --> exportDone
+    exportDone --> upload
+    upload --> uploadDone
+    uploadDone --> metadata
+    metadata --> done
+
+    style reviewed fill:#238636,stroke:#3fb950
+    style exportDone fill:#238636,stroke:#3fb950
+    style uploadDone fill:#238636,stroke:#3fb950
+    style done fill:#238636,stroke:#3fb950
+    style export fill:#1f6feb,stroke:#58a6ff
+    style upload fill:#1f6feb,stroke:#58a6ff
+    style metadata fill:#1f6feb,stroke:#58a6ff
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Worker Details -->
+        <div class="section">
+            <h2>Worker Details (Step by Step)</h2>
+            <p style="color: var(--text-secondary); margin-bottom: 1rem;">각 워커에서 수행되는 상세 작업 단계입니다. 클릭하여 펼치기/접기</p>
+
+            <!-- EpisodeDownloadWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">EpisodeDownloadWorker</span>
+                    <span class="accordion-subtitle">CMS에서 에피소드 파일 다운로드</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">Episode 조회 및 검증</div>
+                                <div class="step-desc">에피소드 존재 여부 및 상태 확인 (이미 완료된 경우 스킵)</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episodes</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">Episode Segments 조회</div>
+                                <div class="step-desc">에피소드에 연결된 세그먼트 목록과 CMS 파일 정보 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episode_segments</span>
+                                    <span class="db-op db-op-read">JOIN legacy_cms_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">상태 변경: downloading</div>
+                                <div class="step-desc">에피소드 상태를 'downloading'으로 변경</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE episodes.status</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">CMS 파일 다운로드</div>
+                                <div class="step-desc">각 세그먼트의 물리 파일을 CMS에서 다운로드하여 로컬 스토리지에 저장</div>
+                                <div class="step-detail">
+                                    <div>• CMS Scanner로 다운로드 스트림 생성</div>
+                                    <div>• BucketService로 파일 업로드 (임시 경로 → 최종 경로)</div>
+                                    <div>• 이미 완료된 파일은 자동 스킵 (fileUuid 기반)</div>
+                                </div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">INSERT files</span>
+                                    <span class="db-op db-op-write">INSERT episode_files</span>
+                                    <span class="db-op db-op-update">UPDATE legacy_cms_files.status</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">상태 변경: downloaded</div>
+                                <div class="step-desc">모든 파일 다운로드 완료 시 상태를 'downloaded'로 변경</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE episodes.status</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">6</div>
+                            <div class="step-content">
+                                <div class="step-title">완료 이벤트 발행</div>
+                                <div class="step-desc">다운로드 완료 이벤트 발행하여 다음 워커 트리거</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-emit">EMIT episode:download-completed</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- EpisodeMergeNew -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">EpisodeMergeNew</span>
+                    <span class="accordion-subtitle">다운로드된 파일을 YouTube용 MP4로 병합</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">Episode 및 Program 조회</div>
+                                <div class="step-desc">에피소드 정보와 프로그램명 조회 (로깅용)</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episodes</span>
+                                    <span class="db-op db-op-read">READ programs</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">Passthrough 체크</div>
+                                <div class="step-desc">단일 비디오 + 30분 미만인 경우 인코딩 없이 직접 등록</div>
+                                <div class="step-detail">
+                                    <div>• 인코딩 시간 절약 (짧은 영상)</div>
+                                    <div>• 원본 품질 유지</div>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">병합 파일 준비</div>
+                                <div class="step-desc">세그먼트별 비디오/오디오 파일 경로 수집 및 정렬</div>
+                                <div class="step-detail">
+                                    <div>• MIX: 비디오 세그먼트 + 오디오 트랙</div>
+                                    <div>• CLEAN: 클린 비디오 세그먼트만</div>
+                                </div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episode_segments</span>
+                                    <span class="db-op db-op-read">READ episode_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">MIX 비디오 생성</div>
+                                <div class="step-desc">Timeline API로 세그먼트 병합 + YouTube 프리셋 인코딩</div>
+                                <div class="step-detail">
+                                    <div>• Resumable 인코딩 (30분 단위 세그먼트)</div>
+                                    <div>• 임시 경로에 렌더링 후 최종 경로로 이동</div>
+                                    <div>• 출력: <code>episode-{id}-mix-youtube.mp4</code></div>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">CLEAN 비디오 생성</div>
+                                <div class="step-desc">오디오 없는 클린 버전 생성 (있는 경우)</div>
+                                <div class="step-detail">
+                                    <div>• 출력: <code>episode-{id}-clean-youtube.mp4</code></div>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">6</div>
+                            <div class="step-content">
+                                <div class="step-title">파일 등록</div>
+                                <div class="step-desc">생성된 파일을 Files 및 EpisodeMedia 테이블에 등록</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">INSERT files</span>
+                                    <span class="db-op db-op-write">INSERT episode_media (master, clean)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">7</div>
+                            <div class="step-content">
+                                <div class="step-title">썸네일 추출</div>
+                                <div class="step-desc">MIX 비디오에서 대표 썸네일 이미지 추출</div>
+                                <div class="step-detail">
+                                    <div>• 1280x720 해상도</div>
+                                    <div>• 출력: <code>episode-{id}-thumbnail.jpg</code></div>
+                                </div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">INSERT files</span>
+                                    <span class="db-op db-op-update">UPDATE episodes.thumbnail_uuid</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">8</div>
+                            <div class="step-content">
+                                <div class="step-title">상태 변경 및 이벤트 발행</div>
+                                <div class="step-desc">에피소드 상태를 'merged'로 변경하고 완료 이벤트 발행</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE episodes.status</span>
+                                    <span class="db-op db-op-emit">EMIT episode:merge-completed</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- EpisodeAnalysisSplitter -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">EpisodeAnalysisSplitter</span>
+                    <span class="accordion-subtitle">AI 분석용으로 Master MP4를 50분 단위로 분할</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">Master MP4 조회</div>
+                                <div class="step-desc">병합된 master MP4 파일 경로 확인</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episode_media (master, mp4)</span>
+                                    <span class="db-op db-op-read">READ files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">영상 길이 확인</div>
+                                <div class="step-desc">FFprobe로 총 재생 시간 확인</div>
+                                <div class="step-detail">
+                                    <div>• 5분 미만: 분석 불가 → 'skipped' 상태로 변경</div>
+                                    <div>• 50분 이하: 분할 없이 1개 세그먼트</div>
+                                    <div>• 50분 초과: 균등 분할 (예: 120분 → 40분×3)</div>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">분할 계획 수립</div>
+                                <div class="step-desc">세그먼트 개수, 시작/종료 시간, 출력 경로 결정</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">세그먼트 생성</div>
+                                <div class="step-desc">Timeline API로 각 구간 추출 (스트림 복사)</div>
+                                <div class="step-detail">
+                                    <div>• analysis 프리셋 (빠른 추출)</div>
+                                    <div>• 임시 경로에 렌더링 후 최종 경로로 이동</div>
+                                    <div>• 출력: <code>episode-{id}-analysis-{n}.mp4</code></div>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">파일 등록</div>
+                                <div class="step-desc">Files 및 EpisodeMedia (analysis 타입) 테이블에 등록</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">INSERT files</span>
+                                    <span class="db-op db-op-write">INSERT episode_media (analysis)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">6</div>
+                            <div class="step-content">
+                                <div class="step-title">상태 변경: splitted</div>
+                                <div class="step-desc">수동 승인 대기 상태로 변경 (자동 분석 트리거 없음)</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE episodes.status</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- GeminiVideoUploadWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">GeminiVideoUploadWorker</span>
+                    <span class="accordion-subtitle">분할된 분석용 영상을 Gemini API에 업로드</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">Analysis 세그먼트 조회</div>
+                                <div class="step-desc">analysis 타입의 EpisodeMedia 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episode_media (analysis, mp4)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">기존 업로드 확인</div>
+                                <div class="step-desc">이미 Gemini에 업로드된 파일은 스킵</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ gemini_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">Gemini File API 업로드</div>
+                                <div class="step-desc">각 세그먼트를 Gemini File API에 업로드</div>
+                                <div class="step-detail">
+                                    <div>• 업로드 후 PROCESSING 상태로 저장</div>
+                                    <div>• 처리 완료 시 ACTIVE 상태로 업데이트</div>
+                                    <div>• 파일 만료 시간 (48시간) 저장</div>
+                                </div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">INSERT gemini_files</span>
+                                    <span class="db-op db-op-update">UPDATE gemini_files.state</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">상태 변경 및 이벤트 발행</div>
+                                <div class="step-desc">모든 파일 업로드 완료 시</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE episodes.status → uploaded</span>
+                                    <span class="db-op db-op-emit">EMIT episode:upload-completed</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- GeminiAnalysisPrepWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">GeminiAnalysisPrepWorker</span>
+                    <span class="accordion-subtitle">기본 분석 레코드 생성 및 장면 분석 트리거</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">Gemini File 상태 확인</div>
+                                <div class="step-desc">파일 만료 여부 확인 (만료 시 재업로드 트리거)</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ gemini_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">기본 분석 레코드 생성</div>
+                                <div class="step-desc">video_analysis 테이블에 기본 레코드 생성</div>
+                                <div class="step-detail">
+                                    <div>• 영상 duration, startTime offset 저장</div>
+                                    <div>• 장면/PPL 분석은 전용 워커에서 처리</div>
+                                </div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">INSERT video_analysis</span>
+                                    <span class="db-op db-op-update">UPDATE gemini_files.is_analyzed</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">에피소드 상태 확인</div>
+                                <div class="step-desc">모든 파일 분석 완료 시 에피소드 상태 업데이트</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE episodes.status → analyzed</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">장면 분석 요청 생성</div>
+                                <div class="step-desc">자동 파이프라인: 각 파일에 대해 장면 분석 요청</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">INSERT scene_analysis_requests</span>
+                                    <span class="db-op db-op-emit">EMIT scene-analysis:requested</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- EpisodeGroupingPersistenceWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">EpisodeGroupingPersistenceWorker</span>
+                    <span class="accordion-subtitle">LLM 기반 파일 그룹핑 및 에피소드 생성</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">대상 파일 조회</div>
+                                <div class="step-desc">pending 상태의 CMS 파일 조회 (최근 N일)</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ legacy_cms_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">LLM 그룹핑 분석</div>
+                                <div class="step-desc">Gemini로 파일명 분석하여 에피소드 그룹 결정</div>
+                                <div class="step-detail">
+                                    <div>• 프로그램명, 회차, 방송일 추출</div>
+                                    <div>• 파일 역할(video/audio) 분류</div>
+                                    <div>• 파트 레이블(A, B, C) 식별</div>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">프로그램 매칭/생성</div>
+                                <div class="step-desc">기존 프로그램과 매칭하거나 새 프로그램 자동 생성</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ programs</span>
+                                    <span class="db-op db-op-write">INSERT programs (auto_create)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">에피소드 생성</div>
+                                <div class="step-desc">그룹별로 에피소드 레코드 생성</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">INSERT episodes</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">세그먼트 생성</div>
+                                <div class="step-desc">각 파일을 에피소드 세그먼트로 연결</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">INSERT episode_segments</span>
+                                    <span class="db-op db-op-update">UPDATE legacy_cms_files.grouping_status</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">6</div>
+                            <div class="step-content">
+                                <div class="step-title">완료 이벤트 발행</div>
+                                <div class="step-desc">생성된 에피소드 ID 목록과 함께 이벤트 발행</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-emit">EMIT episode:grouping-completed</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- InitialIndexingWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">InitialIndexingWorker</span>
+                    <span class="accordion-subtitle">CMS 파일 시스템 초기 색인</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">SyncSource 상태 확인</div>
+                                <div class="step-desc">실행 가능한 상태인지 검증</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ sync_sources</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">CMS 파일 목록 스캔</div>
+                                <div class="step-desc">CMS API를 통해 전체 파일 목록 조회</div>
+                                <div class="step-detail">
+                                    <div>• 파일 경로, 크기, 수정일 수집</div>
+                                    <div>• 메타데이터 파싱</div>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">DB 저장</div>
+                                <div class="step-desc">수집된 파일 정보를 legacy_cms_files에 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">UPSERT legacy_cms_files</span>
+                                    <span class="db-op db-op-update">UPDATE sync_sources.total_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">완료 이벤트 발행</div>
+                                <div class="step-desc">색인된 파일 수와 함께 완료 이벤트 발행</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-emit">EMIT initial-indexing:completed</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- IncrementalScanWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">IncrementalScanWorker</span>
+                    <span class="accordion-subtitle">CMS 파일 변경 사항 증분 스캔</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">마지막 스캔 시점 확인</div>
+                                <div class="step-desc">이전 스캔 완료 시점 이후의 변경 사항만 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ sync_sources.last_scan_at</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">변경된 파일 스캔</div>
+                                <div class="step-desc">CMS API에서 변경된 파일 목록 조회</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">DB 업데이트</div>
+                                <div class="step-desc">신규/변경된 파일 정보 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">UPSERT legacy_cms_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">완료 이벤트 발행</div>
+                                <div class="step-desc">신규 파일이 발견된 경우에만 이벤트 발행</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-emit">EMIT incremental-scan:completed</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- PreMatchingWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">PreMatchingWorker</span>
+                    <span class="accordion-subtitle">CMS 파일을 프로그램과 사전 매칭</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">Pending 파일 조회</div>
+                                <div class="step-desc">groupingStatus가 pending인 synced 파일들 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ legacy_cms_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">Ongoing 프로그램 조회</div>
+                                <div class="step-desc">현재 진행 중인 프로그램 목록 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ programs (status=ongoing)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">파일명 패턴 매칭</div>
+                                <div class="step-desc">파일명에서 프로그램명/회차 추출하여 매칭</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">매칭 결과 저장</div>
+                                <div class="step-desc">매칭된 파일의 groupingStatus를 matched로, 아니면 unmatched로 업데이트</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE legacy_cms_files.groupingStatus</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">완료 이벤트 발행</div>
+                                <div class="step-desc">매칭된 파일이 있으면 이벤트 발행</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-emit">EMIT pre-matching:completed</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- YouTubeSyncChannelsWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">YouTubeSyncChannelsWorker</span>
+                    <span class="accordion-subtitle">YouTube 채널 정보 동기화</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">Active 채널 조회</div>
+                                <div class="step-desc">활성 상태의 YouTube 채널 목록 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ youtube_channels (status=active)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">YouTube API 호출</div>
+                                <div class="step-desc">채널 정보 조회 (구독자 수, 영상 수, 조회 수 등)</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">채널 정보 업데이트</div>
+                                <div class="step-desc">최신 채널 통계 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE youtube_channels</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">토큰 사용 기록</div>
+                                <div class="step-desc">API 토큰 마지막 사용 시간 업데이트</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE youtube_channel_tokens.lastUsedAt</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- YouTubeSyncPlaylistsWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">YouTubeSyncPlaylistsWorker</span>
+                    <span class="accordion-subtitle">YouTube 재생목록 동기화</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">Active 채널 조회</div>
+                                <div class="step-desc">동기화 대상 채널 목록 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ youtube_channels (status=active)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">재생목록 조회</div>
+                                <div class="step-desc">YouTube API로 채널의 모든 재생목록 조회</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">재생목록 저장</div>
+                                <div class="step-desc">재생목록 정보 upsert</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">UPSERT youtube_playlists</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">재생목록 아이템 조회</div>
+                                <div class="step-desc">각 재생목록의 영상 목록 조회</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">영상 메타데이터 저장</div>
+                                <div class="step-desc">새로운 영상 메타데이터 자동 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">UPSERT youtube_videos</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">6</div>
+                            <div class="step-content">
+                                <div class="step-title">재생목록-영상 관계 동기화</div>
+                                <div class="step-desc">영상-재생목록 N:M 관계 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">SYNC youtube_video_playlists</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- YouTubeSyncAnalyticsWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">YouTubeSyncAnalyticsWorker</span>
+                    <span class="accordion-subtitle">YouTube Analytics 데이터 수집</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">수집 범위 결정</div>
+                                <div class="step-desc">데이터 없으면 1년 전부터, 있으면 마지막 수집일 이후부터</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ youtube_analytics_daily (min/max date)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">채널 레벨 분석 수집</div>
+                                <div class="step-desc">조회수, 시청시간, 구독자 변동 등 채널 전체 통계</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">채널 분석 저장</div>
+                                <div class="step-desc">일별 채널 분석 데이터 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">UPSERT youtube_analytics_daily</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">영상별 분석 수집</div>
+                                <div class="step-desc">개별 영상의 조회수, 시청시간, 수익 등</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">영상 분석 저장</div>
+                                <div class="step-desc">일별 영상 분석 데이터 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">UPSERT youtube_analytics_video_daily</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- YouTubeTokenRefreshWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">YouTubeTokenRefreshWorker</span>
+                    <span class="accordion-subtitle">OAuth 토큰 자동 갱신</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">만료 임박 토큰 확인</div>
+                                <div class="step-desc">30분 이내 만료되는 토큰 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ youtube_channel_tokens (expiresAt &lt; now + 30min)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">Refresh Token 복호화</div>
+                                <div class="step-desc">저장된 암호화 refresh token 복호화</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">Google OAuth 호출</div>
+                                <div class="step-desc">새 access token 발급 요청</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">토큰 저장</div>
+                                <div class="step-desc">새 access token 암호화하여 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE youtube_channel_tokens</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- EpisodeCustomClipExport -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">EpisodeCustomClipExport</span>
+                    <span class="accordion-subtitle">커스텀 클립 비디오 내보내기</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">클립 정보 조회</div>
+                                <div class="step-desc">reviewed 상태의 커스텀 클립과 씬 목록 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episode_custom_clips, episode_custom_clip_scenes</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">상태 변경</div>
+                                <div class="step-desc">클립 상태를 processing으로 변경</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE episode_custom_clips.status = 'processing'</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">마스터 비디오 조회</div>
+                                <div class="step-desc">에피소드의 마스터 MP4 파일 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episode_media (type=master)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">Timeline 생성 및 Export</div>
+                                <div class="step-desc">Intro + Scenes + Outro + Overlay를 조합하여 비디오 생성</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">파일 등록</div>
+                                <div class="step-desc">생성된 비디오를 Files 테이블에 등록</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">6</div>
+                            <div class="step-content">
+                                <div class="step-title">EpisodeMedia 등록</div>
+                                <div class="step-desc">custom-clip 타입으로 EpisodeMedia 생성</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE episode_media (type=custom-clip)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">7</div>
+                            <div class="step-content">
+                                <div class="step-title">완료 및 이벤트 발행</div>
+                                <div class="step-desc">클립 상태를 exported로 변경하고 이벤트 발행</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE episode_custom_clips.status = 'exported'</span>
+                                    <span class="db-op db-op-emit">EMIT clip:export-completed</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- EpisodeCustomClipUpload -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">EpisodeCustomClipUpload</span>
+                    <span class="accordion-subtitle">커스텀 클립 Gemini 업로드</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">클립 및 미디어 조회</div>
+                                <div class="step-desc">exported 상태 클립과 연결된 EpisodeMedia 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episode_custom_clips, episode_media</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">파일 경로 확인</div>
+                                <div class="step-desc">BucketService에서 실제 파일 경로 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">Gemini File API 업로드</div>
+                                <div class="step-desc">비디오 파일을 Gemini에 업로드하고 처리 대기</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">Gemini 파일 정보 저장</div>
+                                <div class="step-desc">업로드된 파일 정보 (URI, hash, expiration) 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE custom_clip_gemini_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">완료 및 이벤트 발행</div>
+                                <div class="step-desc">클립 상태를 uploaded로 변경하고 이벤트 발행</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE episode_custom_clips.status = 'uploaded'</span>
+                                    <span class="db-op db-op-emit">EMIT clip:upload-completed</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- EpisodeCustomClipYoutubeMetadata -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">EpisodeCustomClipYoutubeMetadata</span>
+                    <span class="accordion-subtitle">YouTube 메타데이터 AI 생성</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">클립 및 Gemini 파일 조회</div>
+                                <div class="step-desc">uploaded 상태 클립과 Gemini 파일 URI 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episode_custom_clips, custom_clip_gemini_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">씬 정보 조회</div>
+                                <div class="step-desc">타임스탬프 변환을 위한 씬 목록 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episode_custom_clip_scenes</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">Gemini AI 분석</div>
+                                <div class="step-desc">영상을 분석하여 제목, 설명, 태그, 썸네일 타임스탬프 생성</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">타임스탬프 변환</div>
+                                <div class="step-desc">클립 내 타임스탬프를 마스터 파일 기준으로 변환</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">메타데이터 저장</div>
+                                <div class="step-desc">생성된 YouTube 메타데이터 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE custom_clip_youtube_metadata</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">6</div>
+                            <div class="step-content">
+                                <div class="step-title">완료 및 이벤트 발행</div>
+                                <div class="step-desc">클립 상태를 analyzed로 변경</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE episode_custom_clips.status = 'analyzed'</span>
+                                    <span class="db-op db-op-emit">EMIT clip:youtube-metadata-generated</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- GeminiSceneAnalysisWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">GeminiSceneAnalysisWorker</span>
+                    <span class="accordion-subtitle">영상 장면 분석 (2-Pass)</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">분석 요청 조회</div>
+                                <div class="step-desc">pending 상태의 장면 분석 요청 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ scene_analysis_requests</span>
+                                    <span class="db-op db-op-update">UPDATE status = 'processing'</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">Gemini 파일 상태 확인</div>
+                                <div class="step-desc">파일 ACTIVE 상태 및 만료 여부 확인</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ gemini_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">Pass 1: 전환점 감지</div>
+                                <div class="step-desc">영상 전체를 분석하여 장면 전환점(timestamp, reason) 추출</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">Pass 2: 구간별 상세 분석</div>
+                                <div class="step-desc">각 구간의 description, characters, location, mood 분석</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">장면 데이터 저장</div>
+                                <div class="step-desc">분석된 장면 정보 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE video_analysis_scenes</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">6</div>
+                            <div class="step-content">
+                                <div class="step-title">자동 파이프라인 트리거</div>
+                                <div class="step-desc">triggerSource=auto면 클립 분석 요청 생성</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE clip_analysis_requests</span>
+                                    <span class="db-op db-op-emit">EMIT clip-analysis:requested</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- GeminiClipAnalysisWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">GeminiClipAnalysisWorker</span>
+                    <span class="accordion-subtitle">클립 후보 추출 및 분석 (2-Pass)</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">분석 요청 조회</div>
+                                <div class="step-desc">pending 상태의 클립 분석 요청 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ clip_analysis_requests</span>
+                                    <span class="db-op db-op-update">UPDATE status = 'processing'</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">Pass 1: 클립 후보 추출</div>
+                                <div class="step-desc">5-20분 길이의 독립적인 클립 후보 타임라인 추출</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">Pass 2: 상세 분석</div>
+                                <div class="step-desc">각 클립의 title, description, score, tags, targetAudience 분석</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">클립 데이터 저장</div>
+                                <div class="step-desc">분석된 클립 및 세그먼트 정보 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE video_analysis_clips, video_analysis_clip_segments</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">자동 파이프라인 트리거</div>
+                                <div class="step-desc">triggerSource=auto면 쇼츠 분석 요청 생성</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE shorts_analysis_requests</span>
+                                    <span class="db-op db-op-emit">EMIT shorts-analysis:requested</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- GeminiShortsAnalysisWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">GeminiShortsAnalysisWorker</span>
+                    <span class="accordion-subtitle">쇼츠 후보 추출 및 분석 (2-Pass)</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">분석 요청 조회</div>
+                                <div class="step-desc">pending 상태의 쇼츠 분석 요청 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ shorts_analysis_requests</span>
+                                    <span class="db-op db-op-update">UPDATE status = 'processing'</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">Pass 1: 쇼츠 후보 추출</div>
+                                <div class="step-desc">10-90초 길이의 바이럴 가능성 높은 순간 추출</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">Pass 2: 상세 분석</div>
+                                <div class="step-desc">viralPotential, platform, caption, hashtags, musicSuggestion 분석</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">쇼츠 데이터 저장</div>
+                                <div class="step-desc">분석된 쇼츠 및 세그먼트 정보 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE video_analysis_shorts, video_analysis_shorts_segments</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">자동 파이프라인 트리거</div>
+                                <div class="step-desc">triggerSource=auto면 PPL 분석 요청 생성</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE ppl_analysis_requests</span>
+                                    <span class="db-op db-op-emit">EMIT ppl-analysis:requested</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- GeminiPplAnalysisWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">GeminiPplAnalysisWorker</span>
+                    <span class="accordion-subtitle">PPL/광고 콘텐츠 분석</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">분석 요청 조회</div>
+                                <div class="step-desc">pending 상태의 PPL 분석 요청 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ ppl_analysis_requests</span>
+                                    <span class="db-op db-op-update">UPDATE status = 'processing'</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">PPL 분석 실행</div>
+                                <div class="step-desc">브랜드 로고, 제품, 광고 구간 감지 (confidence ≥ 7만 저장)</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">PPL 데이터 저장</div>
+                                <div class="step-desc">brand, product, mentionType, startTime, endTime 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE video_analysis_ppl</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">분석 완료 처리</div>
+                                <div class="step-desc">요청 상태를 completed로 변경</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE ppl_analysis_requests.status = 'completed'</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- GeminiFileReuploadWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">GeminiFileReuploadWorker</span>
+                    <span class="accordion-subtitle">만료된 Gemini 파일 재업로드</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">원본 미디어 조회</div>
+                                <div class="step-desc">EpisodeMedia에서 원본 파일 경로 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episode_media, files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">만료된 Gemini 파일 삭제</div>
+                                <div class="step-desc">기존 만료된 레코드 삭제</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">DELETE gemini_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">Gemini 재업로드</div>
+                                <div class="step-desc">파일을 Gemini File API에 다시 업로드</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">새 Gemini 파일 저장</div>
+                                <div class="step-desc">새로운 URI, hash, expiration 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE gemini_files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">분석 요청 업데이트</div>
+                                <div class="step-desc">관련 분석 요청의 geminiFileId 업데이트</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE *_analysis_requests.geminiFileId</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">6</div>
+                            <div class="step-content">
+                                <div class="step-title">원래 분석 이벤트 재발행</div>
+                                <div class="step-desc">retryEvent에 지정된 이벤트 발행하여 분석 재개</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-emit">EMIT (retryEvent)</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- ThumbnailSpriteWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">ThumbnailSpriteWorker</span>
+                    <span class="accordion-subtitle">타임라인 스프라이트 썸네일 생성</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">에피소드 및 마스터 미디어 조회</div>
+                                <div class="step-desc">spriteUuid가 없는 merged 이상 상태 에피소드 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ episodes, episode_media (type=master)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">파일 경로 확인</div>
+                                <div class="step-desc">마스터 비디오 파일 존재 여부 확인</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">스프라이트 생성</div>
+                                <div class="step-desc">FFmpeg로 1초 간격, 10열, 160px 너비 스프라이트 생성</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">파일 등록</div>
+                                <div class="step-desc">생성된 스프라이트 이미지를 Files에 등록</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE files</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">에피소드 업데이트</div>
+                                <div class="step-desc">에피소드에 spriteUuid 및 메타데이터 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">UPDATE episodes.spriteUuid</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- AIInsightWorker -->
+            <div class="accordion">
+                <div class="accordion-header" onclick="toggleAccordion(this)">
+                    <span class="accordion-icon">▶</span>
+                    <span class="accordion-title">AIInsightWorker</span>
+                    <span class="accordion-subtitle">YouTube Analytics 기반 AI 인사이트 생성</span>
+                </div>
+                <div class="accordion-content">
+                    <ul class="step-list">
+                        <li class="step-item">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <div class="step-title">Active 채널 조회</div>
+                                <div class="step-desc">영상이 있는 활성 YouTube 채널 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ youtube_channels (with videos)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <div class="step-title">기간 타입 결정</div>
+                                <div class="step-desc">매일: weekly / 월요일: weekly+monthly / 1일: all</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <div class="step-title">Analytics 데이터 조회</div>
+                                <div class="step-desc">해당 기간의 채널/영상 분석 데이터 조회</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-read">READ youtube_analytics_daily, youtube_analytics_video_daily</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <div class="step-title">AI 인사이트 생성</div>
+                                <div class="step-desc">카테고리별 AI 분석 (성과, 트렌드, 추천 등)</div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <div class="step-title">기존 인사이트 삭제</div>
+                                <div class="step-desc">같은 기간의 기존 인사이트 삭제</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-update">DELETE ai_insights (same period)</span>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="step-item">
+                            <div class="step-number">6</div>
+                            <div class="step-content">
+                                <div class="step-title">새 인사이트 저장</div>
+                                <div class="step-desc">생성된 AI 인사이트 저장</div>
+                                <div class="db-ops">
+                                    <span class="db-op db-op-write">WRITE ai_insights</span>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Batch Processing -->
+        <div class="section">
+            <h2>Batch Processing & Queue Policies</h2>
+
+            <div class="grid">
+                <div>
+                    <h3>Batch Processing Workers</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Worker</th>
+                                <th>Delay</th>
+                                <th>Singleton Key</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>EpisodeDownloadWorker</td>
+                                <td>5s</td>
+                                <td><code>episode-download-batch-check</code></td>
+                            </tr>
+                            <tr>
+                                <td>EpisodeMergeNew</td>
+                                <td>5s</td>
+                                <td><code>episode-merge-batch-check</code></td>
+                            </tr>
+                            <tr>
+                                <td>EpisodeAnalysisSplitter</td>
+                                <td>5s</td>
+                                <td><code>episode-analysis-splitter-batch-check</code></td>
+                            </tr>
+                            <tr>
+                                <td>GeminiVideoUploadWorker</td>
+                                <td>5s</td>
+                                <td><code>gemini-video-upload-batch-check</code></td>
+                            </tr>
+                            <tr>
+                                <td>GeminiAnalysisPrepWorker</td>
+                                <td>10s</td>
+                                <td><code>gemini-video-analysis-batch-check</code></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div>
+                    <h3>Queue Policies</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Policy</th>
+                                <th>Description</th>
+                                <th>Workers</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>standard</td>
+                                <td>제한 없음 (기본값)</td>
+                                <td>대부분의 워커</td>
+                            </tr>
+                            <tr>
+                                <td>singleton</td>
+                                <td>동시 1개만 실행</td>
+                                <td>EpisodeMergeNew, EpisodeAnalysisSplitter</td>
+                            </tr>
+                            <tr>
+                                <td>stately</td>
+                                <td>대기+실행 1개</td>
+                                <td>-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Initialize Mermaid with dark theme
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'dark',
+            themeVariables: {
+                primaryColor: '#1f6feb',
+                primaryTextColor: '#e6edf3',
+                primaryBorderColor: '#58a6ff',
+                lineColor: '#8b949e',
+                secondaryColor: '#238636',
+                tertiaryColor: '#21262d',
+                background: '#0d1117',
+                mainBkg: '#161b22',
+                nodeBorder: '#30363d',
+                clusterBkg: '#21262d',
+                clusterBorder: '#30363d',
+                titleColor: '#e6edf3',
+                edgeLabelBackground: '#161b22',
+            },
+            flowchart: {
+                curve: 'basis',
+                padding: 20,
+            },
+            stateDiagram: {
+                useMaxWidth: true,
+            }
+        });
+
+        // Accordion toggle
+        function toggleAccordion(header) {
+            const content = header.nextElementSibling;
+            const isActive = header.classList.contains('active');
+
+            // Toggle current accordion
+            header.classList.toggle('active');
+            content.classList.toggle('active');
+        }
+
+        // Tab switching
+        function showTab(tabId) {
+            // Hide all tab contents
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+
+            // Remove active class from all tabs
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            // Show selected tab content
+            document.getElementById(tabId).classList.add('active');
+
+            // Add active class to clicked tab
+            event.target.classList.add('active');
+        }
+    </script>
 </body>
 </html>

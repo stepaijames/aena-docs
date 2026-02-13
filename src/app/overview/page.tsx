@@ -14,7 +14,7 @@ export default function OverviewPage() {
           height: "calc(100vh - 48px)",
           marginTop: 48,
           border: "none",
-          background: "#0a0a0f",
+          background: "#09090B",
           display: "block",
         }}
       />
